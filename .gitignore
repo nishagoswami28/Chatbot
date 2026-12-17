@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# RAG data
+backend/uploads/
+backend/chroma_db/
+
+# Angular
+node_modules/
+dist/
+.angular/
+
+# IDE
+.vscode/
+.idea/backend/env.txt

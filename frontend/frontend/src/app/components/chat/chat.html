@@ -1,0 +1,316 @@
+<div class="chat-container">
+
+  <!-- Header -->
+  <header class="chat-header">
+    <div>
+      <h1>AI Assistant</h1>
+      <p>Chat with AI and ask questions about your PDF documents.</p>
+    </div>
+
+    <button class="clear-button" (click)="clearChat()">
+      Clear Chat
+    </button>
+  </header>
+
+  <!-- PDF Upload Section -->
+  <section class="upload-section">
+    <div class="upload-heading">
+      <h2>Upload PDF</h2>
+      <p>Upload a PDF document to extract and process its content.</p>
+    </div>
+
+    <div class="upload-controls">
+      <input
+        type="file"
+        accept=".pdf,application/pdf"
+        (change)="onFileSelected($event)"
+      />
+
+      <button
+        class="process-button"
+        (click)="processPdf()"
+        [disabled]="!selectedFile || isUploading || isProcessing"
+      >
+        @if (isUploading || isProcessing) {
+          Processing...
+        } @else {
+          Upload & Process PDF
+        }
+      </button>
+    </div>
+
+    @if (selectedFile) {
+      <p class="selected-file">Selected file: {{ selectedFile.name }}</p>
+    }
+
+    @if (uploadStatus) {
+      <p class="status-message">{{ uploadStatus }}</p>
+    }
+
+    @if (chunkStatus) {
+      <p class="status-message success">{{ chunkStatus }}</p>
+    }
+  </section>
+
+  <!-- PDF Processing Results -->
+  @if (showExtractedText) {
+    <section class="pdf-result-section">
+      <h2>PDF Processing Results</h2>
+
+      <div class="result-summary">
+        <div class="summary-card">
+          <span>Total Chunks</span>
+          <strong>{{ chunkCount }}</strong>
+        </div>
+
+        <div class="summary-card">
+          <span>Extracted Characters</span>
+          <strong>{{ extractedText.length }}</strong>
+        </div>
+      </div>
+
+      <details class="extracted-text-section">
+        <summary>View Complete Extracted PDF Text</summary>
+        <pre>{{ extractedText }}</pre>
+      </details>
+
+      <div class="chunks-section">
+        <div class="chunks-heading">
+          <h3>Extracted PDF Chunks</h3>
+          <span>{{ extractedChunks.length }} chunks</span>
+        </div>
+
+        @for (chunk of extractedChunks; track chunk.chunk_id) {
+          <article class="chunk-card">
+            <div class="chunk-header">
+              <strong>Chunk {{ chunk.chunk_id }}</strong>
+              <span>Page {{ chunk.page_number }}</span>
+            </div>
+            <p>{{ chunk.text }}</p>
+          </article>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Chat Section -->
+  <section class="chat-section">
+
+  
+<!-- Chat Messages -->
+<div class="messages-container">
+
+  @if (messages.length === 0) {
+    <div class="empty-chat">
+      <h3>Welcome!</h3>
+      <p>Start a conversation with your AI assistant.</p>
+    </div>
+  }
+
+  @for (message of messages; track $index) {
+
+    <!-- User / AI Message -->
+    <div
+      class="message"
+      [class.user-message]="message.role === 'user'"
+      [class.assistant-message]="message.role === 'assistant'"
+    >
+
+      <div class="message-role">
+        {{ message.role === 'user' ? 'You' : 'AI Assistant' }}
+      </div>
+
+      <div class="message-content">
+        {{ message.content }}
+      </div>
+
+    </div>
+
+    <!-- RAG Metadata for This AI Response -->
+    @if (message.role === 'assistant' && message.ragDetails) {
+
+      <section class="rag-details-section">
+
+        <div class="rag-heading">
+          <h3>RAG Retrieval Details</h3>
+
+          <span
+            class="relevance-badge"
+            [class.relevant]="message.ragDetails.relevance === 'relevant'"
+            [class.not-relevant]="message.ragDetails.relevance === 'not_relevant'"
+          >
+            {{ message.ragDetails.relevance === 'relevant'
+              ? 'Relevant'
+              : 'Not Relevant' }}
+          </span>
+        </div>
+
+        <!-- Summary -->
+        <div class="rag-summary">
+
+          <div class="rag-summary-card">
+            <span>Retrieved Chunks</span>
+            <strong>{{ message.ragDetails.retrieved_chunks }}</strong>
+          </div>
+
+          <div class="rag-summary-card">
+            <span>Unique Sources</span>
+            <strong>{{ message.ragDetails.unique_sources_count }}</strong>
+          </div>
+
+          <div class="rag-summary-card">
+            <span>Retry Count</span>
+            <strong>{{ message.ragDetails.retry_count }}</strong>
+          </div>
+
+        </div>
+
+        <!-- Sources -->
+        <div class="rag-source-section">
+
+          <h4>Source Documents</h4>
+
+          @if (message.ragDetails.sources?.length > 0) {
+
+            @for (source of message.ragDetails.sources; track $index) {
+
+              <div class="rag-source-card">
+                <div class="source-icon">PDF</div>
+
+                <div class="source-info">
+                  <strong>{{ source.filename }}</strong>
+                  <span>Page {{ source.page_number }}</span>
+                </div>
+              </div>
+
+            }
+
+          } @else {
+
+            <p class="empty-message">
+              No relevant source documents found.
+            </p>
+
+          }
+
+        </div>
+
+        <!-- Similarity Scores -->
+        @if (message.ragDetails.retrieved_chunks_details?.length > 0) {
+
+          <div class="similarity-section">
+
+            <h4>Retrieved Chunk Similarity Scores</h4>
+
+            @for (
+              chunk of message.ragDetails.retrieved_chunks_details;
+              track $index
+            ) {
+
+              <div class="similarity-card">
+
+                <div class="similarity-header">
+                  <strong>Chunk {{ $index + 1 }}</strong>
+
+                  <span>
+                    {{ chunk.similarity_score | number:'1.4-4' }}
+                  </span>
+                </div>
+
+                <div class="similarity-track">
+                  <div
+                    class="similarity-fill"
+                    [style.width.%]="chunk.similarity_score * 100"
+                  ></div>
+                </div>
+
+                <div class="similarity-info">
+                  {{ chunk.filename }} - Page {{ chunk.page_number }}
+                </div>
+
+              </div>
+
+            }
+
+          </div>
+
+        }
+
+        <!-- Query Processing -->
+        <div class="query-info-section">
+
+          <h4>Query Processing</h4>
+
+          <p>
+            <strong>Original Question:</strong>
+            {{ message.ragDetails.original_question }}
+          </p>
+
+          @if (message.ragDetails.rewritten_question) {
+            <p>
+              <strong>Rewritten Question:</strong>
+              {{ message.ragDetails.rewritten_question }}
+            </p>
+          }
+
+          <p>
+            <strong>Query Attempts:</strong>
+            {{ message.ragDetails.query_attempts?.length ?? 0 }}
+          </p>
+
+          @if (message.ragDetails.query_attempts?.length > 0) {
+
+            <ul>
+              @for (
+                query of message.ragDetails.query_attempts;
+                track $index
+              ) {
+                <li>{{ query }}</li>
+              }
+            </ul>
+
+          }
+
+        </div>
+
+      </section>
+
+    }
+
+  }
+
+  @if (isLoading) {
+    <div class="loading-message">
+      AI is thinking...
+    </div>
+  }
+
+</div>
+
+
+    <!-- IMPORTANT:
+         Insert your complete Chat Messages section here.
+         Keep the RAG metadata code you already shared.
+    -->
+
+    <!-- Chat Input -->
+    <div class="chat-input-area">
+      <textarea
+        [(ngModel)]="userMessage"
+        placeholder="Ask something..."
+        rows="2"
+        (keydown.enter)="sendMessage()"
+      ></textarea>
+
+      <button
+        class="send-button"
+        (click)="sendMessage()"
+        [disabled]="!userMessage.trim() || isLoading"
+      >
+        Send
+      </button>
+    </div>
+
+  </section>
+
+</div>
